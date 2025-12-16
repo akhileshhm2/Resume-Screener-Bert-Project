@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Resume Checker</title>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+
+    body {
+      background: linear-gradient(115deg, rgba(0, 35, 65, 0.95), rgba(0, 90, 115, 0.9)), 
+        url('https://images.unsplash.com/photo-1531297484001-80022131f5a1?auto=format&fit=crop&w=1920&q=80')
+        no-repeat center center/cover;
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 60px; color: #fff;
+    }
+
+    .container {
+      width: 100%; max-width: 1250px; padding: 80px; border-radius: 30px;
+      background: rgba(255, 255, 255, 0.12); backdrop-filter: blur(25px);
+      border: 1px solid rgba(255,255,255,0.2);
+      box-shadow: 0 15px 45px rgba(0,0,0,0.5); text-align: center; animation: fadeIn 0.8s ease;
+    }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(15px);} to { opacity: 1; transform: translateY(0);} }
+
+    h1 { font-size: 3rem; margin-bottom: 20px; font-weight: 700; }
+    p { font-size: 1.3rem; margin-bottom: 50px; line-height: 1.7; }
+
+    form { display: flex; flex-direction: column; align-items: center; gap: 35px; width: 100%; }
+
+    .input-group { display: flex; justify-content: space-between; gap: 35px; width: 100%; }
+    .upload-box, .text-box { flex: 1; display: flex; flex-direction: column; align-items: start; }
+
+    .file-input, .jd-file-input {
+      position: relative; width: 100%; border-radius: 16px;
+    }
+
+    .file-input { height: 150px; }
+    .jd-file-input { height: 70px; margin-bottom: 12px; }
+
+    .file-input input[type="file"], .jd-file-input input[type="file"] {
+      opacity: 0; width: 100%; height: 100%; cursor: pointer; position: absolute; z-index: 5;
+    }
+
+    .file-label, .jd-file-label {
+      border-radius: 16px; border: 1px solid rgba(255,255,255,0.4);
+      backdrop-filter: blur(12px); display: flex; align-items: center; justify-content: center;
+      padding: 10px; text-align: center; color: white;
+    }
+
+    .file-label { height: 100%; flex-direction: column; gap: 8px; }
+    .jd-file-label { flex-direction: row; justify-content: flex-start; gap: 12px; }
+
+    textarea {
+      width: 100%; height: 150px; border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.4);
+      background: rgba(255,255,255,0.2); color: white; padding: 20px;
+      resize: none; font-size: 1.1rem;
+    }
+
+    button {
+      background: linear-gradient(135deg, #00b4d8, #0077b6);
+      padding: 14px 40px; border-radius: 14px; font-size: 1.2rem; color: white;
+      border: none; cursor: pointer; font-weight: 600; transition: 0.3s;
+    }
+
+    button:hover { background: linear-gradient(135deg, #48cae4, #0096c7); }
+
+    .score-card, .candidate-card {
+      display: none; margin-top: 40px; padding: 35px; border-radius: 20px;
+      background: rgba(255,255,255,0.25); border: 1px solid rgba(255,255,255,0.4);
+      backdrop-filter: blur(15px); animation: fadeIn 0.8s ease;
+    }
+
+    .show-score { display: block !important; }
+    .muted { font-size: 0.95rem; opacity: 0.9; margin-top: 8px; }
+    .jd-toggle-note { font-size: 0.92rem; opacity: 0.95; margin-bottom: 6px; }
+
+  </style>
+
+  <link rel="stylesheet"
+  href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+</head>
+
+<body>
+  <div class="container">
+    <h1>Is Your Resume Good Enough?</h1>
+    <p>A free and fast AI Resume Checker performs 16 crucial checks to ensure your resume is interview-ready.</p>
+
+    <form method="POST" enctype="multipart/form-data">
+      {% csrf_token %}
+
+      <div class="input-group">
+
+        <!-- LEFT : RESUME UPLOAD -->
+        <div class="upload-box">
+          <label>Upload Your Resume</label>
+
+          <div class="file-input">
+            {{ form.file }}
+
+            <div class="file-label" id="resumePreviewBox">
+              <i class="fa-solid fa-file-arrow-up"></i>
+              <span>Choose File</span>
+            </div>
+          </div>
+
+          <p class="muted">Accepted: PDF, DOCX, TXT</p>
+        </div>
+
+        <!-- RIGHT : JOB DESCRIPTION -->
+        <div class="text-box">
+          <label>Job Description (upload file OR paste text)</label>
+
+          <div class="jd-file-input">
+            <input type="file" id="jdFileInput" name="job_description_file" accept=".pdf,.docx,.txt" />
+            <div class="jd-file-label" id="jdPreviewBox">
+              <i class="fa-solid fa-file-lines"></i>
+              <span id="jdPreviewText">Upload job description file (optional)</span>
+            </div>
+          </div>
+
+          <div class="jd-toggle-note muted">If you upload a JD file, it will override typed text.</div>
+
+          <textarea name="job_description" id="jdTextarea" placeholder="Paste or type job description here...">
+            {% if job_description %}{{ job_description }}{% endif %}
+          </textarea>
+
+          <p class="muted">Uploading a JD file takes priority.</p>
+        </div>
+
+      </div>
+
+      <button type="submit" name="analyze">Analyze Resume</button>
+    </form>
+
+    <!-- SCORE CARD -->
+    <div class="score-card {% if score %}show-score{% endif %}">
+      <h2>Your Resume Score</h2>
+      <h1 style="font-size:3rem; color:#48cae4;">{{ score }}%</h1>
+      <p>Your resume is strong. Optimize ATS alignment for a higher score.</p>
+      {% if score %}
+  <div style="margin-top:30px;">
+    <a href="/shortlist">
+      <button type="button">View Shortlisted Candidates</button>
+    </a>
+  </div>
+{% endif %}
+
+    </div>
+
+    <!-- NEW: CANDIDATE DETAILS CARD -->
+    {% if candidate_name %}
+    <div class="candidate-card show-score">
+      <h2>Candidate Details</h2>
+      <h3 style="margin-top:10px; font-size:2rem; color:#ffd166;">
+        {{ candidate_name }}
+      </h3>
+      <p class="muted">Extracted automatically from the uploaded resume</p>
+    </div>
+    {% endif %}
+
+  </div>
+
+  <script>
+    /* Resume File Preview */
+    const resumeInput = document.querySelector('input[name="file"]');
+    const resumePreviewBox = document.getElementById("resumePreviewBox");
+
+    resumeInput.addEventListener("change", () => {
+      if (resumeInput.files.length > 0) {
+        resumePreviewBox.innerHTML = `
+          <i class="fa-solid fa-file-pdf"></i>
+          <span>${resumeInput.files[0].name}</span>
+        `;
+      }
+    });
+
+    /* JD file preview */
+    const jdFileInput = document.getElementById("jdFileInput");
+    const jdPreviewText = document.getElementById("jdPreviewText");
+    const jdTextarea = document.getElementById("jdTextarea");
+
+    jdFileInput.addEventListener("change", () => {
+      if (jdFileInput.files.length > 0) {
+        jdPreviewText.textContent = jdFileInput.files[0].name + " (uploaded)";
+        jdTextarea.style.opacity = "0.9";
+      }
+    });
+
+    jdTextarea.addEventListener("input", () => {
+      if (jdTextarea.value.trim().length > 0 && jdFileInput.files.length > 0) {
+        jdPreviewText.textContent =
+          jdFileInput.files[0].name + " (file uploaded – text will be used only if file fails)";
+      }
+    });
+  </script>
+
+</body>
+</html>
